@@ -10,7 +10,7 @@ export default function Home() {
     <Link href="/acessar" className="btn">Acessar meu amigo secreto</Link>
     <p className="text-[#B52B35]">{days ? `Dias até o Natal: ${days} ✨` : "Feliz Natal! ✨"}</p>
     <ol className="card list-decimal list-inside text-left space-y-2">
-      <li>Digite sua senha individual.</li><li>Acesse seu resultado.</li><li>Descubra quem você tirou.</li><li>Guarde segredo!</li>
+      <li>Toque no link que você recebeu no WhatsApp.</li><li>Descubra quem você tirou.</li><li>Guarde segredo!</li>
     </ol>
     <Link href="/admin" className="text-sm underline">Administração</Link>
   </div>;
