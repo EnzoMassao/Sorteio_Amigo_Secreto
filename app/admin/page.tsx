@@ -21,7 +21,7 @@ export default function Admin() {
     if (p.sent_at && !confirm("A senha anterior deixará de funcionar. Gerar outra?")) return;
     run(async () => {
       const { code } = await api("password", { id: p.id });
-      const text = `🎄 Olá! O sorteio do Amigo Secreto da Família NATAL foi realizado!\n\nAcesse o site para descobrir quem você tirou:\n\n${location.origin}/acessar\n\nSua senha individual: ${code}\n\nGuarde segredo! 🤫🎁`;
+      const text = `🎄 Olá! O sorteio do Amigo Secreto da Família NATAL foi realizado!\n\nToque no link abaixo para descobrir quem você tirou:\n\n${location.origin}/acessar?c=${encodeURIComponent(code)}\n\nGuarde segredo e não encaminhe esta mensagem! 🤫🎁`;
       setMsg({ name: p.name, url: `https://wa.me/${p.phone ?? ""}?text=${encodeURIComponent(text)}` });
     });
   };
