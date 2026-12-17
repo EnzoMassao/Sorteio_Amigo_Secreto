@@ -1,0 +1,53 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "../../lib/api";
+type P = { id?: string; name: string; family_group: string | null; phone: string | null; sent_at?: string | null; access_logs?: unknown[] };
+const empty: P = { name: "", family_group: "", phone: "" };
+export default function Admin() {
+  const [data, setData] = useState<{ people: P[]; status: string }>(), [form, setForm] = useState<P>(empty);
+  const [login, setLogin] = useState({ email: "", password: "" }), [err, setErr] = useState(""), [msg, setMsg] = useState<{ url: string; name: string }>();
+  const load = async () => setData(await api("list"));
+  const run = async (f: () => Promise<unknown>) => { setErr(""); try { await f(); await load(); } catch (e) { setErr((e as Error).message); } };
+  useEffect(() => { load().catch(() => {}); }, []);
+  const alertBox = err && <p role="alert" className="text-[#B52B35]">{err}</p>;
+  if (!data) return <form className="card space-y-3" onSubmit={e => { e.preventDefault(); run(() => api("login", login)); }}>
+    <h1 className="text-2xl">Administração</h1>
+    <input type="email" placeholder="E-mail" onChange={e => setLogin({ ...login, email: e.target.value })} />
+    <input type="password" placeholder="Senha" onChange={e => setLogin({ ...login, password: e.target.value })} />
+    <button className="btn">Entrar</button>{alertBox}
+  </form>;
+  const { people, status } = data, done = status === "done";
+  const send = (p: P) => {
+    if (p.sent_at && !confirm("A senha anterior deixará de funcionar. Gerar outra?")) return;
+    run(async () => {
+      const { code } = await api("password", { id: p.id });
+      const text = `🎄 Olá! O sorteio do Amigo Secreto da Família NATAL foi realizado!\n\nAcesse o site para descobrir quem você tirou:\n\n${location.origin}/acessar\n\nSua senha individual: ${code}\n\nGuarde segredo! 🤫🎁`;
+      setMsg({ name: p.name, url: `https://wa.me/${p.phone ?? ""}?text=${encodeURIComponent(text)}` });
+    });
+  };
+  return <div className="space-y-4">
+    <h1 className="text-3xl text-[#176B48]">Painel do administrador</h1>
+    <p>Inscritos: {people.length}. Famílias: {[...new Set(people.map(p => p.family_group).filter(Boolean))].join(", ")}. Status: {({ open: "inscrições abertas", closed: "inscrições encerradas", done: "sorteio realizado" } as Record<string, string>)[status]}.</p>
+    <div className="flex flex-wrap gap-2">
+      {!done && <button className="btn alt" onClick={() => run(() => api("status", { status: status === "open" ? "closed" : "open" }))}>{status === "open" ? "Encerrar inscrições" : "Reabrir inscrições"}</button>}
+      {status === "closed" && <button className="btn" onClick={() => confirm("Sortear agora? Não dá para desfazer.") && run(() => api("draw"))}>Iniciar o sorteio</button>}
+      <button className="btn alt" onClick={() => navigator.clipboard.writeText(location.origin)}>Copiar endereço</button>
+      <button className="btn alt" onClick={async () => { await api("logout"); setData(undefined); }}>Sair</button>
+    </div>
+    {alertBox}
+    {msg && <a className="btn" target="_blank" rel="noreferrer" href={msg.url} onClick={() => setMsg(undefined)}>Abrir WhatsApp de {msg.name}</a>}
+    <form className="card space-y-2" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }); }}>
+      {([["name", "Nome"], ["family_group", "Família (vazio = amigo; define a preferência do sorteio)"], ["phone", "Telefone com 55 + DDD"]] as const).map(([k, l]) =>
+        <input key={k} placeholder={l} value={form[k] ?? ""} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
+      <button className="btn alt">{form.id ? "Salvar alterações" : "Adicionar participante"}</button>
+    </form>
+    <ul className="card divide-y">{people.map(p => <li key={p.id} className="py-3">
+      <b>{p.name}</b> <span className="text-sm">{p.family_group ?? "Amigos"} {p.phone}</span>
+      <div className="text-sm">{p.sent_at ? "Senha gerada para envio" : "Senha não enviada"}; {p.access_logs?.length ? "já acessou" : "ainda não acessou"}</div>
+      <div className="flex gap-4 text-sm underline">
+        <button onClick={() => setForm(p)}>Editar</button>
+        <button onClick={() => send(p)}>{p.sent_at ? "Reenviar" : "Enviar"} senha</button>
+        {status === "open" && <button onClick={() => confirm(`Remover ${p.name}?`) && run(() => api("remove", { id: p.id }))}>Remover</button>}
+      </div></li>)}</ul>
+  </div>;
+}

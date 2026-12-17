@@ -1,0 +1,4 @@
+{"name":"natal-amigo-secreto","private":true,"type":"module",
+"scripts":{"dev":"next dev","build":"next build","start":"next start","test":"node --experimental-strip-types --test test/draw.test.ts"},
+"dependencies":{"next":"^15.5","react":"^19","react-dom":"^19","@supabase/supabase-js":"^2"},
+"devDependencies":{"typescript":"^5","@types/react":"^19","@types/node":"^22","tailwindcss":"^4","@tailwindcss/postcss":"^4"}}
