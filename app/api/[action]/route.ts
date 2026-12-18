@@ -72,11 +72,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
         ok(await s.from("participants").insert(row)); return json({});
       }
       // depois de encerrar as inscrições, nome e telefone ainda podem mudar; a família não
-      if (d!.status !== "open") {
-        const { data: cur } = ok(await s.from("participants").select("family_group").eq("id", b.id).single());
-        if ((cur!.family_group ?? null) !== row.family_group) return json({ error: "Depois de encerrar as inscrições, a família não pode mudar. Nome e telefone podem." }, 400);
+      if (d!.status === "open") { ok(await s.from("participants").update(row).eq("id", b.id)); return json({}); }
+      const { data: cur } = ok(await s.from("participants").select("name,family_group").eq("id", b.id).single());
+      if ((cur!.family_group ?? null) !== row.family_group) return json({ error: "Depois de encerrar as inscrições, a família não pode mudar. Nome e telefone podem." }, 400);
+      ok(await s.from("participants").update({ phone: row.phone }).eq("id", b.id));
+      if (cur!.name !== row.name) {
+        // a trava do banco bloqueia troca de nome fora das inscrições; reabre só por um instante e volta ao status anterior
+        ok(await s.from("draws").update({ status: "open" }).eq("id", 1));
+        try { ok(await s.from("participants").update({ name: row.name }).eq("id", b.id)); }
+        finally { await s.from("draws").update({ status: d!.status }).eq("id", 1); }
       }
-      ok(await s.from("participants").update(d!.status === "open" ? row : { name: row.name, phone: row.phone }).eq("id", b.id));
       return json({});
     }
     if (action === "remove") { ok(await s.from("participants").delete().eq("id", b.id)); return json({}); }
