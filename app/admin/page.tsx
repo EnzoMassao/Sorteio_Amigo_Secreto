@@ -26,7 +26,7 @@ export default function Admin() {
     if (p.sent_at && !confirm(`Gerar um link novo para ${p.name}? O link enviado antes vai parar de funcionar.`)) return;
     run(async () => {
       const { code } = await api("password", { id: p.id });
-      const text = `🎄 Olá, ${p.name.trim().split(" ")[0]}! O sorteio do Amigo Secreto da Família NATAL foi realizado!\n\nToque no link abaixo para descobrir quem você tirou:\n\n${location.origin}/acessar?c=${encodeURIComponent(code)}\n\nGuarde segredo e não encaminhe esta mensagem! 🤫🎁`;
+      const text = `🎄 Olá, ${p.name.trim().split(" ")[0]}! O sorteio do Amigo Secreto da Família NATAL foi realizado!\n\nToque no link abaixo para descobrir quem você tirou:\n\nhttps://sorteio-amigo-secreto-pi.vercel.app/acessar?c=${encodeURIComponent(code)}\n\nGuarde segredo e não encaminhe esta mensagem! 🤫🎁`;
       setMsg({ name: p.name, text, url: `https://wa.me/${p.phone}?text=${encodeURIComponent(text)}` });
     });
   };
