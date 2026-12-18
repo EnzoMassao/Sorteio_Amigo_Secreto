@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { api } from "../../lib/api";
 export default function Page() {
-  const [password, set] = useState(""), [res, setRes] = useState<{ name: string; first: string | null }>(), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [auto, setAuto] = useState(true), [viaLink, setViaLink] = useState(false);
+  const [password, set] = useState(""), [res, setRes] = useState<{ name: string; me: string; first: string | null }>(), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [auto, setAuto] = useState(true), [viaLink, setViaLink] = useState(false);
   const started = useRef(false);
   async function reveal(code: string) {
     setBusy(true); setErr("");
@@ -23,7 +23,7 @@ export default function Page() {
   </div>;
   if (res) return <div className="card text-center space-y-5">
     <img src="/logo.svg" alt="" className="pop mx-auto w-28" />
-    <p className="text-xl">Você tirou:</p>
+    <p className="text-xl">Olá, <b>{res.me.trim().split(" ")[0]}</b>! Você tirou:</p>
     <h1 className="pop text-5xl sm:text-6xl font-bold text-[#B52B35] break-words">{res.name}</h1>
     <p className="text-lg">Agora é segredo! 🤫 Não conte para ninguém.</p>
     <p className="text-base">Esqueceu? É só tocar no mesmo link de novo para ver outra vez.</p>
