@@ -1,11 +1,19 @@
 @import "tailwindcss";
-body{background:#F8F7F2;color:#173328;font-family:system-ui,sans-serif;min-height:100vh}
-h1,h2{font-family:Georgia,serif}
+html{font-size:18px}
+body{background:#F8F7F2;color:#173328;font-family:system-ui,sans-serif;min-height:100vh;line-height:1.55}
+h1,h2{font-family:Georgia,serif;line-height:1.2}
 .card{background:#fff;border:1px solid #D8AF5566;border-radius:1.25rem;padding:1.5rem}
-.btn{display:inline-block;background:#B52B35;color:#fff;border-radius:999px;padding:.6rem 1.2rem;font-weight:600;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:3rem;background:#B52B35;color:#fff;border-radius:999px;padding:.7rem 1.4rem;font-weight:600;font-size:1.05rem;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.1)}
+.btn-lg{font-size:1.3rem;padding:1rem 2rem;min-height:3.75rem}
 .alt{background:#176B48}
-.btn:disabled{opacity:.5}
-input{border:1px solid #176B4866;border-radius:.6rem;padding:.55rem .8rem;width:100%;background:#fff}
+.ghost{background:#fff;color:#176B48;border:2px solid #176B48}
+.btn:disabled{opacity:.5;cursor:default}
+.link{color:#176B48;text-decoration:underline;font-weight:600;padding:.35rem .2rem;cursor:pointer}
+input{border:2px solid #176B4888;border-radius:.75rem;padding:.7rem .9rem;width:100%;background:#fff;font-size:1.1rem;min-height:3rem}
+input:disabled{background:#EFEDE6;color:#555}
+:focus-visible{outline:3px solid #D8AF55;outline-offset:3px}
+.tag{display:inline-block;border-radius:999px;padding:.1rem .65rem;font-size:.85rem;font-weight:600}
 .lights{height:14px;background:radial-gradient(circle,#D8AF55 4px,#0000 5px) 0 0/36px 14px,#176B48}
 .pop{animation:pop 1s ease-out}
 @keyframes pop{0%{transform:scale(.3) rotate(-12deg);opacity:0}70%{transform:scale(1.1)}}
