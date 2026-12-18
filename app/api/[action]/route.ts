@@ -18,12 +18,13 @@ async function isAdmin() {
   return data.user?.email === env("ADMIN_EMAIL");
 }
 
-async function limited(ip: string) {
-  const s = db(), since = new Date(Date.now() - 15 * 60e3).toISOString();
-  ok(await s.from("login_attempts").insert({ ip }));
-  const { count } = ok(await s.from("login_attempts").select("*", { count: "exact", head: true }).eq("ip", ip).gte("at", since));
-  return (count ?? 99) > 10;
+// conta só as tentativas erradas, para a família toda poder abrir os links pelo mesmo Wi-Fi
+const since = () => new Date(Date.now() - 15 * 60e3).toISOString();
+async function blocked(ip: string) {
+  const { count } = ok(await db().from("login_attempts").select("*", { count: "exact", head: true }).eq("ip", ip).gte("at", since()));
+  return (count ?? 99) >= 10;
 }
+async function fail(ip: string) { ok(await db().from("login_attempts").insert({ ip })); }
 
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   try {
@@ -35,10 +36,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     const ip = req.headers.get("x-real-ip") ?? "local";
 
     if (action === "reveal") {
-      if (await limited(ip)) return json({ error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
+      if (await blocked(ip)) return json({ error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
       const code = String(b.password ?? "").trim().toUpperCase();
       const { data: me } = ok(await s.from("participants").select("id").eq("password_hash", hash(code)).maybeSingle());
-      if (!me) return json({ error: "Senha incorreta" }, 401);
+      if (!me) { await fail(ip); return json({ error: "Senha incorreta" }, 401); }
       const { data: a } = ok(await s.from("assignments").select("receiver_id").eq("giver_id", me.id).maybeSingle());
       if (!a) return json({ error: "O sorteio ainda não foi realizado" }, 409);
       const { data: r } = ok(await s.from("participants").select("name").eq("id", a.receiver_id).single());
@@ -48,9 +49,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     }
 
     if (action === "login") {
-      if (await limited("adm:" + ip)) return json({ error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
+      if (await blocked("adm:" + ip)) return json({ error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
       const { data } = await client("SUPABASE_ANON_KEY").auth.signInWithPassword({ email: String(b.email), password: String(b.password) });
-      if (!data.session || data.user.email !== env("ADMIN_EMAIL")) return json({ error: "Login inválido" }, 401);
+      if (!data.session || data.user.email !== env("ADMIN_EMAIL")) { await fail("adm:" + ip); return json({ error: "Login inválido" }, 401); }
       (await cookies()).set("adm", data.session.access_token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", maxAge: 3600, path: "/" });
       return json({});
     }
@@ -66,8 +67,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       const row = { name: String(b.name ?? "").trim(), family_group: b.family_group?.trim() || null, phone: String(b.phone ?? "").replace(/\D/g, "") || null };
       if (!row.name) return json({ error: "Informe o nome" }, 400);
       const { data: d } = ok(await s.from("draws").select("status").single());
-      // depois de encerrar, apenas o telefone pode mudar
-      ok(b.id ? await s.from("participants").update(d!.status === "open" ? row : { phone: row.phone }).eq("id", b.id) : await s.from("participants").insert(row));
+      if (!b.id) {
+        if (d!.status !== "open") return json({ error: "Depois de encerrar as inscrições, não dá para incluir ninguém." }, 400);
+        ok(await s.from("participants").insert(row)); return json({});
+      }
+      // depois de encerrar as inscrições, nome e telefone ainda podem mudar; a família não
+      if (d!.status !== "open") {
+        const { data: cur } = ok(await s.from("participants").select("family_group").eq("id", b.id).single());
+        if ((cur!.family_group ?? null) !== row.family_group) return json({ error: "Depois de encerrar as inscrições, a família não pode mudar. Nome e telefone podem." }, 400);
+      }
+      ok(await s.from("participants").update(d!.status === "open" ? row : { name: row.name, phone: row.phone }).eq("id", b.id));
       return json({});
     }
     if (action === "remove") { ok(await s.from("participants").delete().eq("id", b.id)); return json({}); }
