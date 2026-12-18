@@ -90,6 +90,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       ok(await s.rpc("run_draw", { pairs: draw(data!) }));
       return json({});
     }
+    if (action === "redraw") {
+      // apaga o resultado atual e sorteia de novo; os links já enviados continuam valendo e mostram o novo resultado
+      ok(await s.from("access_logs").delete().gte("id", 0));
+      ok(await s.from("assignments").delete().gte("id", 0));
+      ok(await s.from("draws").update({ status: "closed", completed_at: null }).eq("id", 1));
+      const { data } = ok(await s.from("participants").select("id,family_group"));
+      ok(await s.rpc("run_draw", { pairs: draw(data!) }));
+      return json({});
+    }
     if (action === "password") {
       // gera uma senha nova a cada envio; o texto puro não é armazenado
       const code = Array.from({ length: 6 }, () => ABC[randomInt(ABC.length)]).join("");
