@@ -5,7 +5,7 @@ type P = { id?: string; name: string; family_group: string | null; phone: string
 const empty: P = { name: "", family_group: "", phone: "" };
 const fmt = (ph: string | null) => ph ? ph.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3") : "sem telefone";
 export default function Admin() {
-  const [data, setData] = useState<{ people: P[]; status: string }>(), [form, setForm] = useState<P>(empty), [q, setQ] = useState("");
+  const [data, setData] = useState<{ people: P[]; status: string; completedAt: string | null }>(), [form, setForm] = useState<P>(empty), [q, setQ] = useState("");
   const [login, setLogin] = useState({ email: "", password: "" }), [err, setErr] = useState(""), [ok, setOk] = useState(""), [msg, setMsg] = useState<{ url: string; name: string; text: string }>();
   const load = async () => setData(await api("list"));
   const run = async (f: () => Promise<unknown>, done = "") => { setErr(""); setOk(""); try { await f(); await load(); setOk(done); } catch (e) { const m = (e as Error).message; if (m === "Faça login") { setData(undefined); setErr("Seu login expirou. Entre de novo."); } else setErr(m); } };
@@ -36,7 +36,7 @@ export default function Admin() {
       <div><div className="text-3xl font-bold">{people.length}</div><div className="text-sm">participantes</div></div>
       <div><div className="text-3xl font-bold">{sent}</div><div className="text-sm">links enviados</div></div>
       <div><div className="text-3xl font-bold text-[#176B48]">{seen}</div><div className="text-sm">já viram quem tiraram</div></div>
-      <p className="sm:col-span-3 text-sm">Status: <b>{({ open: "inscrições abertas", closed: "inscrições encerradas", done: "sorteio realizado" } as Record<string, string>)[status]}</b></p>
+      <p className="sm:col-span-3 text-sm">Status: <b>{({ open: "inscrições abertas", closed: "inscrições encerradas", done: "sorteio realizado" } as Record<string, string>)[status]}</b>{data.completedAt && <> em {new Date(data.completedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</>}</p>
     </div>
     <div className="flex flex-wrap gap-2">
       {!done && <button className="btn alt" onClick={() => run(() => api("status", { status: status === "open" ? "closed" : "open" }))}>{status === "open" ? "Encerrar inscrições" : "Reabrir inscrições"}</button>}
