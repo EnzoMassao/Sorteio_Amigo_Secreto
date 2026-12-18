@@ -38,14 +38,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     if (action === "reveal") {
       if (await blocked(ip)) return json({ error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
       const code = String(b.password ?? "").trim().toUpperCase();
-      const { data: me } = ok(await s.from("participants").select("id").eq("password_hash", hash(code)).maybeSingle());
+      const { data: me } = ok(await s.from("participants").select("id,name").eq("password_hash", hash(code)).maybeSingle());
       if (!me) { await fail(ip); return json({ error: "Senha incorreta" }, 401); }
       const { data: a } = ok(await s.from("assignments").select("receiver_id").eq("giver_id", me.id).maybeSingle());
       if (!a) return json({ error: "O sorteio ainda não foi realizado" }, 409);
       const { data: r } = ok(await s.from("participants").select("name").eq("id", a.receiver_id).single());
       const { data: prev } = ok(await s.from("access_logs").select("accessed_at").eq("participant_id", me.id).order("accessed_at").limit(1));
       ok(await s.from("access_logs").insert({ participant_id: me.id }));
-      return json({ name: r!.name, first: prev?.[0]?.accessed_at ?? null });
+      return json({ name: r!.name, me: me.name, first: prev?.[0]?.accessed_at ?? null });
     }
 
     if (action === "login") {
@@ -60,8 +60,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
 
     if (action === "list") {
       const { data: people } = ok(await s.from("participants").select("id,name,family_group,phone,sent_at,access_logs(accessed_at)").order("family_group").order("name"));
-      const { data: d } = ok(await s.from("draws").select("status").single());
-      return json({ people, status: d!.status });
+      const { data: d } = ok(await s.from("draws").select("status,completed_at").single());
+      return json({ people, status: d!.status, completedAt: d!.completed_at });
     }
     if (action === "save") {
       const row = { name: String(b.name ?? "").trim(), family_group: b.family_group?.trim() || null, phone: String(b.phone ?? "").replace(/\D/g, "") || null };
