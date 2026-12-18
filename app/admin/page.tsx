@@ -5,11 +5,11 @@ type P = { id?: string; name: string; family_group: string | null; phone: string
 const empty: P = { name: "", family_group: "", phone: "" };
 export default function Admin() {
   const [data, setData] = useState<{ people: P[]; status: string }>(), [form, setForm] = useState<P>(empty);
-  const [login, setLogin] = useState({ email: "", password: "" }), [err, setErr] = useState(""), [msg, setMsg] = useState<{ url: string; name: string }>();
+  const [login, setLogin] = useState({ email: "", password: "" }), [err, setErr] = useState(""), [ok, setOk] = useState(""), [msg, setMsg] = useState<{ url: string; name: string }>();
   const load = async () => setData(await api("list"));
-  const run = async (f: () => Promise<unknown>) => { setErr(""); try { await f(); await load(); } catch (e) { setErr((e as Error).message); } };
+  const run = async (f: () => Promise<unknown>, done = "") => { setErr(""); setOk(""); try { await f(); await load(); setOk(done); } catch (e) { setErr((e as Error).message); } };
   useEffect(() => { load().catch(() => {}); }, []);
-  const alertBox = err && <p role="alert" className="text-[#B52B35]">{err}</p>;
+  const alertBox = <>{err && <p role="alert" className="text-[#B52B35]">{err}</p>}{ok && <p role="status" className="text-[#176B48] font-semibold">{ok}</p>}</>;
   if (!data) return <form className="card space-y-3" onSubmit={e => { e.preventDefault(); run(() => api("login", login)); }}>
     <h1 className="text-2xl">Administração</h1>
     <input type="email" placeholder="E-mail" onChange={e => setLogin({ ...login, email: e.target.value })} />
@@ -36,16 +36,21 @@ export default function Admin() {
     </div>
     {alertBox}
     {msg && <a className="btn" target="_blank" rel="noreferrer" href={msg.url} onClick={() => setMsg(undefined)}>Abrir WhatsApp de {msg.name}</a>}
-    <form className="card space-y-2" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }); }}>
+    <form className="card space-y-2" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }, form.id ? `${form.name.trim()} foi salvo!` : `${form.name.trim()} foi adicionado!`); }}>
+      <h2 className="text-xl">{form.id ? `Editando ${form.name}` : "Adicionar participante"}</h2>
+      {status !== "open" && <p className="text-sm">Depois de encerrar as inscrições, dá para mudar o nome e o telefone, mas não a família nem incluir pessoas.</p>}
       {([["name", "Nome"], ["family_group", "Família (vazio = amigo; define a preferência do sorteio)"], ["phone", "Telefone com 55 + DDD"]] as const).map(([k, l]) =>
-        <input key={k} placeholder={l} value={form[k] ?? ""} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
-      <button className="btn alt">{form.id ? "Salvar alterações" : "Adicionar participante"}</button>
+        <input key={k} placeholder={l} aria-label={l} value={form[k] ?? ""} disabled={status !== "open" && k === "family_group"} onChange={e => setForm({ ...form, [k]: e.target.value })} />)}
+      {(form.id || status === "open") && <div className="flex gap-2">
+        <button className="btn alt">{form.id ? "Salvar alterações" : "Adicionar participante"}</button>
+        {form.id && <button type="button" className="btn" onClick={() => setForm(empty)}>Cancelar</button>}
+      </div>}
     </form>
     <ul className="card divide-y">{people.map(p => <li key={p.id} className="py-3">
       <b>{p.name}</b> <span className="text-sm">{p.family_group ?? "Amigos"} {p.phone}</span>
       <div className="text-sm">{p.sent_at ? "Senha gerada para envio" : "Senha não enviada"}; {p.access_logs?.length ? "já acessou" : "ainda não acessou"}</div>
       <div className="flex gap-4 text-sm underline">
-        <button onClick={() => setForm(p)}>Editar</button>
+        <button onClick={() => { setForm(p); setOk(""); setErr(""); scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button>
         <button onClick={() => send(p)}>{p.sent_at ? "Reenviar" : "Enviar"} senha</button>
         {status === "open" && <button onClick={() => confirm(`Remover ${p.name}?`) && run(() => api("remove", { id: p.id }))}>Remover</button>}
       </div></li>)}</ul>
