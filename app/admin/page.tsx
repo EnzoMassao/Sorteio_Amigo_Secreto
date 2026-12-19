@@ -41,15 +41,16 @@ export default function Admin() {
     <div className="flex flex-wrap gap-2">
       {!done && <button className="btn alt" onClick={() => run(() => api("status", { status: status === "open" ? "closed" : "open" }))}>{status === "open" ? "Encerrar inscrições" : "Reabrir inscrições"}</button>}
       {status === "closed" && <button className="btn" onClick={() => confirm("Sortear agora?") && run(() => api("draw"), "Sorteio realizado! Agora envie os links.")}>Iniciar o sorteio</button>}
-      {done && <button className="btn" onClick={() => confirm("Sortear de novo? O resultado atual será apagado e um novo sorteio será feito.") && confirm("Tem certeza? Avise a família para abrir o link de novo depois.") && run(() => api("redraw"), "Sorteio refeito! Os links já enviados continuam valendo e mostram o novo resultado.")}>Sortear de novo</button>}
+      {done && <button className="btn" onClick={() => confirm("Sortear de novo? O resultado atual será apagado e um novo sorteio será feito.") && confirm("Tem certeza? Os links já enviados vão parar de funcionar e você vai precisar enviar um link novo para cada pessoa.") && run(() => api("redraw"), "Sorteio refeito! Agora envie um link novo para cada pessoa.")}>Sortear de novo</button>}
       <button className="btn ghost" onClick={async () => { await api("logout"); setData(undefined); }}>Sair</button>
     </div>
     {alertBox}
-    {msg && <div className="card space-y-3 border-[#176B48]" role="status">
-      <p className="text-lg">Link de <b>{msg.name}</b> pronto. Toque para abrir o WhatsApp e enviar:</p>
-      <div className="flex flex-wrap gap-2">
-        <a className="btn alt btn-lg" target="_blank" rel="noreferrer" href={msg.url} onClick={() => setTimeout(() => setMsg(undefined), 500)}>Abrir WhatsApp de {msg.name.split(" ")[0]}</a>
-        <button className="btn ghost" onClick={() => { navigator.clipboard.writeText(msg.text); setOk("Mensagem copiada! Cole em qualquer conversa."); }}>Copiar mensagem</button>
+    {msg && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setMsg(undefined)}>
+      <div role="dialog" aria-modal="true" aria-label={`Enviar link de ${msg.name}`} className="card w-full max-w-sm space-y-4 text-center shadow-xl" onClick={e => e.stopPropagation()}>
+        <p className="text-lg">Link de <b>{msg.name}</b> pronto!</p>
+        <a className="btn alt w-full text-lg" target="_blank" rel="noreferrer" href={msg.url} onClick={() => setTimeout(() => setMsg(undefined), 500)}>Enviar pelo WhatsApp</a>
+        <button className="btn ghost w-full" onClick={() => { navigator.clipboard.writeText(msg.text); setMsg(undefined); setOk(`Mensagem de ${msg.name} copiada! Cole em qualquer conversa.`); }}>Copiar mensagem</button>
+        <button className="link" onClick={() => setMsg(undefined)}>Fechar</button>
       </div>
     </div>}
     <form id="form" className="card space-y-3" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }, form.id ? `${form.name.trim()} foi salvo!` : `${form.name.trim()} foi adicionado!`); }}>
