@@ -61,15 +61,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     if (action === "list") {
       const { data: people } = ok(await s.from("participants").select("id,name,family_group,phone,sent_at,access_logs(accessed_at)").order("family_group").order("name"));
       const { data: d } = ok(await s.from("draws").select("status,completed_at").single());
-      return json({ people, status: d!.status, completedAt: d!.completed_at });
+      const { count: drawn } = ok(await s.from("assignments").select("*", { count: "exact", head: true }));
+      return json({ people, status: d!.status, completedAt: d!.completed_at, needsRedraw: d!.status === "done" && drawn !== people!.length });
     }
     if (action === "save") {
       const row = { name: String(b.name ?? "").trim(), family_group: b.family_group?.trim() || null, phone: String(b.phone ?? "").replace(/\D/g, "") || null };
       if (!row.name) return json({ error: "Informe o nome" }, 400);
       const { data: d } = ok(await s.from("draws").select("status").single());
       if (!b.id) {
-        if (d!.status !== "open") return json({ error: "Depois de encerrar as inscrições, não dá para incluir ninguém." }, 400);
-        ok(await s.from("participants").insert(row)); return json({});
+        if (d!.status === "open") { ok(await s.from("participants").insert(row)); return json({}); }
+        // incluir depois do sorteio: a trava do banco só aceita com inscrições abertas; reabre por um instante
+        ok(await s.from("draws").update({ status: "open" }).eq("id", 1));
+        try { ok(await s.from("participants").insert(row)); }
+        finally { await s.from("draws").update({ status: d!.status }).eq("id", 1); }
+        return json({});
       }
       // depois de encerrar as inscrições, nome e telefone ainda podem mudar; a família não
       if (d!.status === "open") { ok(await s.from("participants").update(row).eq("id", b.id)); return json({}); }
