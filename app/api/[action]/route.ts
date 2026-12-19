@@ -96,9 +96,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       return json({});
     }
     if (action === "redraw") {
-      // apaga o resultado atual e sorteia de novo; os links já enviados continuam valendo e mostram o novo resultado
+      // apaga o resultado atual e sorteia de novo
       ok(await s.from("access_logs").delete().gte("id", 0));
       ok(await s.from("assignments").delete().gte("id", 0));
+      // os links antigos deixam de valer: todos voltam para "link não enviado"
+      ok(await s.from("participants").update({ sent_at: null, password_hash: null }).not("id", "is", null));
       ok(await s.from("draws").update({ status: "closed", completed_at: null }).eq("id", 1));
       const { data } = ok(await s.from("participants").select("id,family_group"));
       ok(await s.rpc("run_draw", { pairs: draw(data!) }));
