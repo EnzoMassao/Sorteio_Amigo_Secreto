@@ -5,7 +5,7 @@ type P = { id?: string; name: string; family_group: string | null; phone: string
 const empty: P = { name: "", family_group: "", phone: "" };
 const fmt = (ph: string | null) => ph ? ph.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3") : "sem telefone";
 export default function Admin() {
-  const [data, setData] = useState<{ people: P[]; status: string; completedAt: string | null }>(), [form, setForm] = useState<P>(empty), [q, setQ] = useState("");
+  const [data, setData] = useState<{ people: P[]; status: string; completedAt: string | null; needsRedraw?: boolean }>(), [form, setForm] = useState<P>(empty), [q, setQ] = useState("");
   const [login, setLogin] = useState({ email: "", password: "" }), [err, setErr] = useState(""), [ok, setOk] = useState(""), [msg, setMsg] = useState<{ url: string; name: string; text: string }>();
   const load = async () => setData(await api("list"));
   const run = async (f: () => Promise<unknown>, done = "") => { setErr(""); setOk(""); try { await f(); await load(); setOk(done); } catch (e) { const m = (e as Error).message; if (m === "Faça login") { setData(undefined); setErr("Seu login expirou. Entre de novo."); } else setErr(m); } };
@@ -45,6 +45,10 @@ export default function Admin() {
       <button className="btn ghost" onClick={async () => { await api("logout"); setData(undefined); }}>Sair</button>
     </div>
     {alertBox}
+    {data.needsRedraw && <div className="card space-y-2 border-2 border-[#B52B35]" role="alert">
+      <p className="text-lg font-semibold text-[#B52B35]">A lista mudou depois do sorteio.</p>
+      <p>Quem entrou agora ainda não tem amigo secreto. Aperte <b>Sortear de novo</b> para incluir todo mundo e depois envie um link novo para cada pessoa.</p>
+    </div>}
     {msg && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setMsg(undefined)}>
       <div role="dialog" aria-modal="true" aria-label={`Enviar link de ${msg.name}`} className="card w-full max-w-sm space-y-4 text-center shadow-xl" onClick={e => e.stopPropagation()}>
         <p className="text-lg">Link de <b>{msg.name}</b> pronto!</p>
@@ -53,13 +57,13 @@ export default function Admin() {
         <button className="link" onClick={() => setMsg(undefined)}>Fechar</button>
       </div>
     </div>}
-    <form id="form" className="card space-y-3" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }, form.id ? `${form.name.trim()} foi salvo!` : `${form.name.trim()} foi adicionado!`); }}>
+    <form id="form" className="card space-y-3" onSubmit={e => { e.preventDefault(); run(async () => { await api("save", form); setForm(empty); }, form.id ? `${form.name.trim()} foi salvo!` : done ? `${form.name.trim()} foi adicionado! Agora aperte Sortear de novo para incluir no sorteio.` : `${form.name.trim()} foi adicionado!`); }}>
       <h2 className="text-xl">{form.id ? `Editando ${form.name}` : "Adicionar participante"}</h2>
-      {status !== "open" && <p className="text-sm">Depois de encerrar as inscrições, dá para mudar o nome e o telefone, mas não a família nem incluir pessoas.</p>}
+      {status !== "open" && <p className="text-sm">{form.id ? "Depois de encerrar as inscrições, dá para mudar o nome e o telefone, mas não a família." : "Quem você adicionar agora só entra no sorteio depois de apertar Sortear de novo."}</p>}
       {([["name", "Nome"], ["family_group", "Família (deixe vazio para amigos de fora)"], ["phone", "Telefone com 55 + DDD, só números"]] as const).map(([k, l]) =>
         <label key={k} className="block space-y-1"><span className="text-sm">{l}</span>
-          <input inputMode={k === "phone" ? "tel" : "text"} value={form[k] ?? ""} disabled={status !== "open" && k === "family_group"} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>)}
-      {(form.id || status === "open") && <div className="flex flex-wrap gap-2">
+          <input inputMode={k === "phone" ? "tel" : "text"} value={form[k] ?? ""} disabled={status !== "open" && !!form.id && k === "family_group"} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>)}
+      {<div className="flex flex-wrap gap-2">
         <button className="btn alt">{form.id ? "Salvar alterações" : "Adicionar participante"}</button>
         {form.id && <button type="button" className="btn ghost" onClick={() => setForm(empty)}>Cancelar</button>}
       </div>}
